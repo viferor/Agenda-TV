@@ -184,10 +184,16 @@ def ficha(title, start, stop, desc):
         if ep: p["et"] = ep
     return p
 
-def classify(title, c):
+def classify(title, c, sin_directo=False):
     # DIRECTO = emisión en directo confirmada; "TBC ..." = franja de directo de Movistar Plus+
-    # cuyos partidos aún no se han anunciado (pasa en torneos de tenis los días siguientes)
-    if not (title.startswith("DIRECTO") or title.startswith("TBC ")): return None
+    # cuyos partidos aún no se han anunciado (pasa en torneos de tenis los días siguientes).
+    # Con sin_directo=True se clasifica igual un partido de LaLiga o Champions sin la marca: main()
+    # decide después si de verdad es el directo (ver "candidatos").
+    if not (title.startswith("DIRECTO") or title.startswith("TBC ")):
+        if not sin_directo or re.match(r"(Resúmenes|Resumen)\b", title): return None
+        if "Fútbol" in c and re.search(r"LALIGA (EA SPORTS|HYPERMOTION)", title): return "laliga"
+        if "Fútbol" in c and "UEFA Champions League" in title: return "champions"
+        return None
     if "Programa deportes" in c or "Programa Deportivo" in c: return None
     if "Fútbol" in c and re.search(r"LALIGA (EA SPORTS|HYPERMOTION)", title): return "laliga"
     if "Fútbol" in c and "UEFA Champions League" in title: return "champions"
@@ -220,6 +226,12 @@ def main(path):
     tve = {k: [] for k, _ in TVE}
     mp = {k: [] for k, _ in MOVISTAR}
     catmin = {}  # canal -> {categoría: minutos en la semana}, para los filtros de contenido
+    # A veces la guía publica un partido en directo sin la marca DIRECTO hasta pocas horas antes
+    # (pasó con el Barcelona - Manchester City del 8/12/2026, que salía como reposición). Esos
+    # partidos se guardan aparte y se añaden al final si son la primera emisión del partido en la
+    # guía y empiezan a la vez que otro directo confirmado de la misma competición.
+    candidatos = []
+    con_directo = set()  # títulos (sin "DIRECTO") de los partidos que ya salen como directo
     for p in root.iter("programme"):
         ch = p.get("channel"); title = p.findtext("title") or ""; desc = p.findtext("desc") or ""
         d0, d1 = ts_dt(p.get("start")), ts_dt(p.get("stop"))
@@ -235,15 +247,32 @@ def main(path):
             if ch in tve: tve[ch].append(f)
             if ch in mp: mp[ch].append(f)  # parrilla de Movistar Plus+ (La Séptima está en las dos)
         sport = classify(title, cats(desc))
-        if not sport: continue
-        ev, rnd, comp, vo = parse_title(title)
-        key = (sport, start[:16], ev.lower())
-        e = events.setdefault(key, {"sport": sport, "s": start, "e": stop, "ev": ev, "rnd": rnd, "comp": comp, "ch": [],
-                                    "tbc": ev == "Partidos por confirmar"})
-        if "BAR" in ch: continue  # canales para hostelería
-        name, url = app_for(ch)
-        e["ch"].append({"c": nice_channel(ch), "app": name, "url": url, "vo": vo})
+        if not sport:
+            sp2 = classify(title, cats(desc), sin_directo=True)
+            if sp2: candidatos.append((sp2, ch, title, start, stop, d0))
+            continue
+        con_directo.add(re.sub(r"^DIRECTO\s*", "", title))
+        add_event(events, sport, ch, title, start, stop)
+    vivos = {}  # deporte -> horas de inicio de directos confirmados
+    for e in events.values(): vivos.setdefault(e["sport"], []).append(dt.datetime.fromisoformat(e["s"]))
+    for sport, ch, title, start, stop, d0 in candidatos:
+        if title in con_directo: continue  # el mismo partido ya sale como DIRECTO: esto es una reposición
+        if min(d for s2, _, t2, _, _, d in candidatos if t2 == title) != d0: continue  # no es la primera emisión
+        if not any(abs((v - d0).total_seconds()) <= 300 for v in vivos.get(sport, [])): continue
+        add_event(events, sport, ch, title, start, stop)
     out_ev = sorted(events.values(), key=lambda x: (x["s"], x["ev"]))
+    finish(out_ev, tve, mp, catmin, gen)
+
+def add_event(events, sport, ch, title, start, stop):
+    ev, rnd, comp, vo = parse_title(title)
+    key = (sport, start[:16], ev.lower())
+    e = events.setdefault(key, {"sport": sport, "s": start, "e": stop, "ev": ev, "rnd": rnd, "comp": comp, "ch": [],
+                                "tbc": ev == "Partidos por confirmar"})
+    if "BAR" in ch: return  # canales para hostelería
+    name, url = app_for(ch)
+    e["ch"].append({"c": nice_channel(ch), "app": name, "url": url, "vo": vo})
+
+def finish(out_ev, tve, mp, catmin, gen):
     for e in out_ev:
         e["ch"].sort(key=lambda c: (c["vo"], c["c"]))
     tv = [{"id": k, "name": n, "app": app_for(k)[0], "url": app_for(k)[1], "cat": channel_cat(k, catmin.get(k, {})),

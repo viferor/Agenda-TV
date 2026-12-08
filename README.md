@@ -63,7 +63,7 @@ La 1 HD tiene que seguir siendo el primer canal de `tve`: la página lo usa para
 
 ## Cómo se clasifican las emisiones
 
-- Solo cuentan los programas cuyo título empieza por `DIRECTO` (se descartan reposiciones, previas y magacines) y las franjas `TBC` de Movistar Plus+, que son directos cuyos partidos aún no se han anunciado (aparecen como «Partidos por confirmar»).
+- Solo cuentan los programas cuyo título empieza por `DIRECTO` (se descartan reposiciones, previas y magacines) y las franjas `TBC` de Movistar Plus+, que son directos cuyos partidos aún no se han anunciado (aparecen como «Partidos por confirmar»). Excepción: un partido de LaLiga o Champions sin la marca `DIRECTO` también entra si es su primera emisión en la guía y empieza a la vez que otro directo confirmado de la misma competición, porque a veces la guía no pone la marca hasta pocas horas antes.
 - LaLiga: categoría *Fútbol* y título con `LALIGA EA SPORTS` o `LALIGA HYPERMOTION`.
 - Champions: categoría *Fútbol* y título con `UEFA Champions League`.
 - Ciclismo / Tenis: por la categoría de la guía.
