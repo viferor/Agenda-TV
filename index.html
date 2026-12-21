@@ -414,6 +414,10 @@ function nowWall(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{t
 const hhmm=iso=>iso.slice(11,16);
 const dayKey=ms=>new Date(ms).toISOString().slice(0,10);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* Tivify como segunda opción: su reproductor web abre el canal ya emitiendo en directo.
+   Antena 3, Cuatro, Telecinco y laSexta piden cuenta de Tivify Plus. */
+const TIVIFY={"la 1":"GNA01","la 2":"GNA02","antena 3":"GNA03","cuatro":"GNA04","telecinco":"GNA05","la sexta":"GNA06","lasexta":"GNA06","la séptima":"LASEPTIMA"};
+const tivify=n=>{const k=TIVIFY[String(n||"").toLowerCase().replace(/ hd$/,"").trim()];return k?`https://www.tivify.tv/player?channel=${k}`:""};
 
 let DATA=null;
 const $=id=>document.getElementById(id);
@@ -563,7 +567,9 @@ function renderAgenda(){
     const chs=e.ch.map(c=>{
       const link=c.url&&!seen.has(c.app)?`<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.app)} ↗</a>`:"";
       seen.add(c.app);
-      return `<span class="ch"><strong>${esc(c.c)}</strong>${c.vo?'<span class="vo">VO</span>':""}${link}</span>`}).join("");
+      const tv=tivify(c.c), tlink=tv&&!seen.has("tivify:"+tv)?`<a href="${esc(tv)}" target="_blank" rel="noopener">Tivify ↗</a>`:"";
+      if(tv)seen.add("tivify:"+tv);
+      return `<span class="ch"><strong>${esc(c.c)}</strong>${c.vo?'<span class="vo">VO</span>':""}${link}${tlink}</span>`}).join("");
     return `<article class="ev${past?" past":""}" style="--c:${sp.c}">
       <div><div class="time">${hhmm(e.s)}</div><div class="status${live?" live":""}">${live?"En directo":past?"Finalizado":"Hasta "+hhmm(e.e)}</div></div>
       <div class="body"><div class="title${e.tbc?" tbc":""}">${esc(e.ev)}</div><div class="sub"><span class="sp">${sp.short||sp.name}</span> · ${sub}</div><div class="where">${chs}</div></div>
@@ -830,7 +836,7 @@ function showDetail(){
     <div class="sh-meta">${meta}</div>
     ${p.d?`<p class="sh-syn">${esc(p.d)}</p>`:'<p class="sh-syn none">La guía no trae sinopsis para este programa.</p>'}
     ${cr}
-    <div class="sh-actions">${c.url?`<a class="btn primary" href="${esc(c.url)}" target="_blank" rel="noopener">Ver en ${esc(c.app)} ↗</a>`:""}<button class="btn" id="sh-close2">Cerrar</button></div>`;
+    <div class="sh-actions">${c.url?`<a class="btn primary" href="${esc(c.url)}" target="_blank" rel="noopener">Ver en ${esc(c.app)} ↗</a>`:""}${tivify(c.name)?`<a class="btn" href="${esc(tivify(c.name))}" target="_blank" rel="noopener">Ver en Tivify ↗</a>`:""}<button class="btn" id="sh-close2">Cerrar</button></div>`;
   openSheet(".btn.primary,#sh-close2");
 }
 /* Abre el panel (ficha o "Mis favoritos") con su paso en el historial para que Atrás lo cierre */
